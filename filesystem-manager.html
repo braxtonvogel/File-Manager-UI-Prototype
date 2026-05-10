@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>File Manager</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --blue-dark:   #4a90d9;
+    --blue-mid:    #6aaee8;
+    --blue-light:  #a8cff0;
+    --blue-pale:   #c8dff5;
+    --blue-bg:     #daeaf8;
+    --blue-panel:  #b8d4ef;
+    --sidebar-bg:  #cddff2;
+    --toolbar-bg:  #5a9ee0;
+    --toolbar-btn: #7ab8f0;
+    --addr-bg:     #7ab8f0;
+    --gray-bg:     #e8e8e8;
+    --white:       #f4f4f4;
+    --icon-folder: #5a9ee0;
+    --icon-txt:    #7ab8f0;
+    --text-dark:   #1a2a3a;
+    --text-mid:    #2c4a6a;
+    --text-light:  #4a6a8a;
+    --selected-bg: #4a90d9;
+    --selected-txt:#ffffff;
+    --hover-bg:    rgba(74,144,217,0.18);
+    --border:      rgba(74,144,217,0.3);
+    --shadow:      0 2px 12px rgba(74,144,217,0.2);
+    --radius:      8px;
+    --radius-lg:   14px;
+  }
+
+  body {
+    font-family: 'IBM Plex Sans', sans-serif;
+    background: var(--gray-bg);
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh;
+    font-size: 13px;
+    color: var(--text-dark);
+  }
+
+  /* ── Window Chrome ── */
+  .window {
+    width: 960px; height: 620px;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+    display: flex; flex-direction: column;
+    background: var(--gray-bg);
+    border: 1px solid rgba(255,255,255,0.4);
+    user-select: none;
+  }
+
+  .title-bar {
+    background: var(--toolbar-bg);
+    padding: 10px 14px;
+    display: flex; align-items: center; gap: 8px;
+    flex-shrink: 0;
+  }
+  .dot { width: 13px; height: 13px; border-radius: 50%; cursor: pointer; }
+  .dot.red   { background: #ff5f57; }
+  .dot.yellow{ background: #ffbd2e; }
+  .dot.green { background: #28c840; }
+  .win-title {
+    flex: 1; text-align: center;
+    font-size: 13px; font-weight: 500;
+    color: rgba(255,255,255,0.9);
+    margin-right: 40px;
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Toolbar ── */
+  .toolbar {
+    background: var(--toolbar-bg);
+    padding: 7px 14px;
+    display: flex; align-items: center; gap: 8px;
+    border-bottom: 1px solid rgba(255,255,255,0.2);
+    flex-shrink: 0;
+  }
+  .tb-btn {
+    background: rgba(255,255,255,0.2);
+    border: 1px solid rgba(255,255,255,0.3);
+    border-radius: 6px;
+    color: white;
+    padding: 5px 10px;
+    cursor: pointer;
+    font-size: 12px;
+    font-family: 'IBM Plex Sans', sans-serif;
+    display: flex; align-items: center; gap: 5px;
+    transition: background 0.15s;
+    white-space: nowrap;
+  }
+  .tb-btn:hover  { background: rgba(255,255,255,0.32); }
+  .tb-btn:active { background: rgba(255,255,255,0.15); }
+  .tb-btn:disabled { opacity: 0.4; cursor: default; }
+  .tb-btn svg { width:14px; height:14px; fill:white; flex-shrink:0; }
+  .tb-sep { width:1px; height:24px; background:rgba(255,255,255,0.25); margin:0 4px; flex-shrink:0; }
+
+  .addr-bar {
+    flex: 1;
+    background: rgba(255,255,255,0.2);
+    border: 1px solid rgba(255,255,255,0.35);
+    border-radius: 6px;
+    padding: 5px 10px;
+    color: white;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    display: flex; align-items: center; gap: 2px;
+    flex-wrap: nowrap; overflow: hidden;
+    cursor: default;
+  }
+  .addr-seg {
+    cursor: pointer;
+    padding: 1px 4px;
+    border-radius: 4px;
+    transition: background 0.1s;
+    white-space: nowrap;
+  }
+  .addr-seg:hover { background: rgba(255,255,255,0.25); }
+  .addr-sep { color: rgba(255,255,255,0.5); padding: 0 2px; }
+
+  .search-box {
+    background: rgba(255,255,255,0.2);
+    border: 1px solid rgba(255,255,255,0.35);
+    border-radius: 6px;
+    padding: 5px 10px;
+    color: white;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 12px;
+    width: 150px;
+    outline: none;
+  }
+  .search-box::placeholder { color: rgba(255,255,255,0.6); }
+  .search-box:focus { background: rgba(255,255,255,0.28); }
+
+  /* ── Body ── */
+  .body {
+    display: flex; flex: 1; overflow: hidden;
+    background: var(--blue-bg);
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: 175px; flex-shrink: 0;
+    background: var(--sidebar-bg);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow-y: auto;
+    padding: 10px 0;
+  }
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--blue-dark); border-radius: 4px; }
+
+  .sb-section { margin-bottom: 6px; }
+  .sb-header {
+    font-size: 10px; font-weight: 600; letter-spacing: 1px;
+    color: var(--text-light); text-transform: uppercase;
+    padding: 6px 14px 4px;
+  }
+  .sb-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 14px;
+    cursor: pointer;
+    border-radius: 0;
+    transition: background 0.12s;
+    color: var(--text-mid);
+    font-size: 12.5px;
+  }
+  .sb-item:hover { background: var(--hover-bg); }
+  .sb-item.active { background: var(--selected-bg); color: white; }
+  .sb-item svg { width:15px; height:15px; flex-shrink:0; }
+  .sb-item.active svg { fill: white; }
+
+  /* ── Scrollbar indicator (from wireframe) ── */
+  .sb-indicator {
+    width: 5px; height: 80px;
+    background: var(--blue-dark);
+    border-radius: 3px;
+    margin: 6px 14px;
+    opacity: 0.7;
+  }
+
+  /* ── Main Content ── */
+  .main {
+    flex: 1; display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+
+  .view-bar {
+    background: var(--blue-panel);
+    border-bottom: 1px solid var(--border);
+    padding: 6px 12px;
+    display: flex; align-items: center; gap: 8px;
+    flex-shrink: 0;
+  }
+  .vb-btn {
+    background: none; border: 1px solid var(--border);
+    border-radius: 5px; padding: 3px 8px;
+    color: var(--text-mid); cursor: pointer;
+    font-size: 11.5px; font-family: 'IBM Plex Sans', sans-serif;
+    transition: background 0.12s;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .vb-btn:hover { background: rgba(74,144,217,0.15); }
+  .vb-btn.active { background: var(--blue-dark); color: white; border-color: var(--blue-dark); }
+  .vb-btn svg { width:13px; height:13px; }
+  .vb-info { flex:1; font-size:11.5px; color:var(--text-light); }
+
+  .content-area {
+    display: flex; flex: 1; overflow: hidden;
+  }
+
+  /* ── File Grid ── */
+  .file-grid {
+    flex: 1; overflow-y: auto;
+    padding: 14px;
+    display: flex; flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 8px;
+  }
+  .file-grid::-webkit-scrollbar { width: 6px; }
+  .file-grid::-webkit-scrollbar-thumb { background: var(--blue-dark); border-radius:4px; }
+
+  /* List view */
+  .file-list {
+    flex: 1; overflow-y: auto;
+    padding: 0;
+    display: flex; flex-direction: column;
+  }
+  .file-list::-webkit-scrollbar { width: 6px; }
+  .file-list::-webkit-scrollbar-thumb { background: var(--blue-dark); border-radius:4px; }
+
+  .list-header {
+    display: grid; grid-template-columns: 1fr 90px 80px 100px;
+    padding: 7px 14px; gap: 8px;
+    background: var(--blue-panel); border-bottom: 1px solid var(--border);
+    font-size: 11.5px; font-weight: 600; color: var(--text-light);
+    flex-shrink: 0; cursor: pointer;
+    position: sticky; top: 0; z-index: 1;
+  }
+  .list-header span:hover { color: var(--blue-dark); }
+
+  .list-row {
+    display: grid; grid-template-columns: 1fr 90px 80px 100px;
+    padding: 7px 14px; gap: 8px;
+    cursor: pointer; align-items: center;
+    border-bottom: 1px solid rgba(74,144,217,0.1);
+    transition: background 0.1s;
+    font-size: 12.5px;
+  }
+  .list-row:hover { background: var(--hover-bg); }
+  .list-row.selected { background: var(--selected-bg); color: white; }
+  .list-row.selected .file-type-badge { background: rgba(255,255,255,0.3); color: white; }
+  .list-row .name-cell { display:flex; align-items:center; gap:8px; overflow:hidden; }
+  .list-row .name-cell span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+  /* Icon view item */
+  .file-item {
+    width: 88px;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 10px 6px 8px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background 0.1s;
+    position: relative;
+  }
+  .file-item:hover { background: var(--hover-bg); }
+  .file-item.selected { background: var(--selected-bg); color: white; }
+  .file-item.selected .file-name { color: white; }
+
+  .file-icon {
+    width: 52px; height: 52px;
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 6px;
+    font-size: 26px;
+    flex-shrink: 0;
+    position: relative;
+  }
+  .file-name {
+    font-size: 11.5px; text-align: center;
+    color: var(--text-dark);
+    word-break: break-word; line-height: 1.3;
+    max-width: 80px;
+  }
+
+  /* Rename input */
+  .rename-input {
+    font-size: 11.5px; text-align: center;
+    border: 1px solid var(--blue-dark);
+    border-radius: 3px;
+    padding: 1px 4px;
+    background: white;
+    color: var(--text-dark);
+    max-width: 80px;
+    width: 80px;
+    outline: none;
+    font-family: 'IBM Plex Sans', sans-serif;
+  }
+
+  /* File type badges */
+  .file-type-badge {
+    font-size: 9px; font-weight: 700; letter-spacing: 0.5px;
+    background: rgba(255,255,255,0.6);
+    border-radius: 3px;
+    padding: 1px 4px;
+    color: var(--text-mid);
+    position: absolute; bottom: 4px; right: 4px;
+    font-family: 'IBM Plex Mono', monospace;
+    text-transform: uppercase;
+  }
+
+  /* ── Detail Panel ── */
+  .detail-panel {
+    width: 210px; flex-shrink: 0;
+    background: var(--blue-pale);
+    border-left: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .dp-header {
+    background: var(--blue-panel);
+    padding: 10px 14px;
+    font-size: 11.5px; font-weight: 600;
+    color: var(--text-mid);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .dp-body { padding: 14px; flex: 1; overflow-y: auto; }
+  .dp-icon {
+    width: 70px; height: 70px;
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 36px;
+    margin: 0 auto 12px;
+    box-shadow: var(--shadow);
+  }
+  .dp-name {
+    text-align: center; font-size: 13px; font-weight: 600;
+    color: var(--text-dark); margin-bottom: 16px;
+    word-break: break-all;
+    line-height: 1.4;
+  }
+  .dp-row {
+    display: flex; justify-content: space-between;
+    padding: 5px 0; border-bottom: 1px solid var(--border);
+    font-size: 11.5px;
+  }
+  .dp-row:last-child { border-bottom: none; }
+  .dp-label { color: var(--text-light); font-weight: 500; }
+  .dp-val { color: var(--text-dark); font-family: 'IBM Plex Mono', monospace; font-size:11px; max-width: 110px; text-align:right; word-break:break-all; }
+  .dp-path-box {
+    background: rgba(74,144,217,0.1);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    margin-top: 12px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10.5px;
+    color: var(--text-mid);
+    word-break: break-all;
+    line-height: 1.5;
+  }
+  .dp-actions { padding: 10px 14px; display:flex; flex-direction:column; gap:6px; }
+  .dp-btn {
+    background: var(--blue-dark); color: white;
+    border: none; border-radius: 6px;
+    padding: 7px 10px; cursor: pointer;
+    font-size: 12px; font-family: 'IBM Plex Sans', sans-serif;
+    transition: background 0.12s;
+    text-align: center;
+  }
+  .dp-btn:hover { background: var(--blue-mid); }
+  .dp-btn.danger { background: #d9534f; }
+  .dp-btn.danger:hover { background: #c9302c; }
+  .dp-empty {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; height: 100%;
+    color: var(--text-light); font-size: 12px; text-align: center;
+    gap: 10px; padding: 20px;
+  }
+  .dp-empty svg { width:40px; height:40px; opacity:0.4; }
+
+  /* ── Status Bar ── */
+  .status-bar {
+    background: var(--blue-panel);
+    border-top: 1px solid var(--border);
+    padding: 5px 14px;
+    font-size: 11px; color: var(--text-light);
+    display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  /* ── Context Menu ── */
+  .ctx-menu {
+    position: fixed; z-index: 9999;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+    padding: 4px 0;
+    min-width: 180px;
+    display: none;
+  }
+  .ctx-menu.visible { display: block; }
+  .ctx-item {
+    padding: 8px 16px;
+    cursor: pointer;
+    font-size: 12.5px;
+    color: var(--text-dark);
+    display: flex; align-items: center; gap: 10px;
+    transition: background 0.1s;
+    font-family: 'IBM Plex Sans', sans-serif;
+  }
+  .ctx-item:hover { background: var(--hover-bg); }
+  .ctx-item.danger { color: #c0392b; }
+  .ctx-item svg { width:14px; height:14px; flex-shrink:0; }
+  .ctx-sep { height:1px; background: var(--border); margin: 3px 0; }
+  .ctx-item span.shortcut { margin-left:auto; font-size:10.5px; color:var(--text-light); font-family:'IBM Plex Mono',monospace; }
+
+  /* ── Modal ── */
+  .modal-overlay {
+    position: fixed; inset:0; background:rgba(0,0,0,0.4);
+    display:none; align-items:center; justify-content:center;
+    z-index: 99999;
+  }
+  .modal-overlay.visible { display:flex; }
+  .modal {
+    background: white; border-radius: 12px;
+    padding: 24px; min-width: 320px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  }
+  .modal h3 { font-size:15px; margin-bottom:14px; color:var(--text-dark); font-weight:600; }
+  .modal input, .modal select {
+    width:100%; padding:9px 12px;
+    border:1px solid var(--border); border-radius:6px;
+    font-size:13px; font-family:'IBM Plex Sans',sans-serif;
+    color:var(--text-dark); outline:none; margin-bottom:12px;
+  }
+  .modal input:focus, .modal select:focus { border-color:var(--blue-dark); }
+  .modal label { font-size:12px; color:var(--text-light); margin-bottom:4px; display:block; }
+  .modal-btns { display:flex; gap:8px; justify-content:flex-end; margin-top:4px; }
+  .modal-btn { padding:8px 18px; border-radius:6px; cursor:pointer; font-size:13px; font-family:'IBM Plex Sans',sans-serif; border:none; }
+  .modal-btn.primary { background:var(--blue-dark); color:white; }
+  .modal-btn.primary:hover { background:var(--blue-mid); }
+  .modal-btn.cancel { background: #eee; color:var(--text-dark); }
+  .modal-btn.cancel:hover { background: #ddd; }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+    background: rgba(30,50,80,0.9);
+    color: white; padding: 9px 20px;
+    border-radius: 8px; font-size: 12.5px;
+    z-index: 999999; pointer-events:none;
+    opacity: 0; transition: opacity 0.25s;
+    font-family: 'IBM Plex Mono', monospace;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+
+  /* Drag visual */
+  .file-item.drag-over, .list-row.drag-over { outline: 2px dashed var(--blue-dark); outline-offset:2px; }
+
+  /* No-results */
+  .no-files {
+    flex: 1; display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    color:var(--text-light); gap:10px; font-size:13px;
+  }
+  .no-files svg { width:48px; height:48px; opacity:0.3; }
+
+  /* Selection rect (future) */
+  .sel-rect { position:absolute; border:1px solid var(--blue-dark); background:rgba(74,144,217,0.1); pointer-events:none; display:none; z-index:10; }
+</style>
+</head>
+<body>
+
+<div class="window" id="window">
+
+  <!-- Title Bar -->
+  <div class="title-bar">
+    <div class="dot red"   title="Close"></div>
+    <div class="dot yellow" title="Minimize"></div>
+    <div class="dot green"  title="Maximize"></div>
+    <div class="win-title" id="win-title">File Manager</div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <button class="tb-btn" id="btn-back" title="Back (Alt+Left)" disabled>
+      <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <button class="tb-btn" id="btn-forward" title="Forward (Alt+Right)" disabled>
+      <svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+    </button>
+    <button class="tb-btn" id="btn-up" title="Up (Alt+Up)">
+      <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+    </button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" id="btn-new-folder" title="New Folder">
+      <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      New Folder
+    </button>
+    <button class="tb-btn" id="btn-new-file" title="New File">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+      New File
+    </button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" id="btn-copy" title="Copy" disabled>
+      <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    </button>
+    <button class="tb-btn" id="btn-paste" title="Paste" disabled>
+      <svg viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+    </button>
+    <button class="tb-btn" id="btn-delete" title="Delete" disabled>
+      <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+    </button>
+    <div class="tb-sep"></div>
+    <!-- Address bar -->
+    <div class="addr-bar" id="addr-bar"></div>
+    <input class="search-box" id="search-box" placeholder="🔍  Search…">
+  </div>
+
+  <!-- Body -->
+  <div class="body">
+
+    <!-- Sidebar -->
+    <div class="sidebar" id="sidebar">
+      <div class="sb-section">
+        <div class="sb-header">Favorites</div>
+        <div class="sb-item active" data-path="/" id="sb-root">
+          <svg viewBox="0 0 24 24" fill="var(--blue-dark)"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          Home
+        </div>
+        <div class="sb-item" data-path="/Desktop">
+          <svg viewBox="0 0 24 24" fill="var(--blue-dark)"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          Desktop
+        </div>
+        <div class="sb-item" data-path="/Documents">
+          <svg viewBox="0 0 24 24" fill="var(--blue-dark)"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          Documents
+        </div>
+        <div class="sb-item" data-path="/Downloads">
+          <svg viewBox="0 0 24 24" fill="var(--blue-dark)"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Downloads
+        </div>
+        <div class="sb-item" data-path="/Pictures">
+          <svg viewBox="0 0 24 24" fill="var(--blue-dark)"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          Pictures
+        </div>
+        <div class="sb-item" data-path="/Music">
+          <svg viewBox="0 0 24 24" fill="var(--blue-dark)"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          Music
+        </div>
+        <div class="sb-item" data-path="/Videos">
+          <svg viewBox="0 0 24 24" fill="var(--blue-dark)"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+          Videos
+        </div>
+      </div>
+      <div class="sb-section">
+        <div class="sb-header">Devices</div>
+        <div class="sb-item" data-path="/Trash">
+          <svg viewBox="0 0 24 24" fill="var(--blue-dark)"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          Trash
+        </div>
+      </div>
+    </div>
+
+    <!-- Main area -->
+    <div class="main">
+      <!-- View bar -->
+      <div class="view-bar">
+        <button class="vb-btn active" id="vb-icon" title="Icon View">
+          <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+          Icons
+        </button>
+        <button class="vb-btn" id="vb-list" title="List View">
+          <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          List
+        </button>
+        <div class="vb-info" id="vb-info">0 items</div>
+        <button class="vb-btn" id="btn-sort" title="Sort">
+          <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="9" y1="18" x2="15" y2="18"/></svg>
+          Sort
+        </button>
+        <button class="vb-btn" id="btn-refresh" title="Refresh">
+          <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          Refresh
+        </button>
+      </div>
+
+      <!-- Content -->
+      <div class="content-area">
+        <div class="file-grid" id="file-grid"></div>
+      </div>
+
+      <!-- Status bar -->
+      <div class="status-bar">
+        <span id="status-left">Ready</span>
+        <span id="status-right">Free: 256 GB of 512 GB</span>
+      </div>
+    </div>
+
+    <!-- Detail panel -->
+    <div class="detail-panel">
+      <div class="dp-header">
+        <span>Inspector</span>
+        <span style="font-size:10px;color:var(--text-light)">⌘I</span>
+      </div>
+      <div class="dp-body" id="detail-body">
+        <div class="dp-empty">
+          <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span>Select a file or folder to view its details</span>
+        </div>
+      </div>
+      <div class="dp-actions" id="detail-actions" style="display:none">
+        <button class="dp-btn" id="dp-open">Open</button>
+        <button class="dp-btn" id="dp-rename">Rename</button>
+        <button class="dp-btn danger" id="dp-delete">Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Context Menu -->
+<div class="ctx-menu" id="ctx-menu"></div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal" id="modal">
+    <h3 id="modal-title">New Item</h3>
+    <label id="modal-label1">Name</label>
+    <input type="text" id="modal-input" placeholder="Enter name…">
+    <label id="modal-label2" style="display:none">Type</label>
+    <select id="modal-type" style="display:none">
+      <option value="txt">Text File (.txt)</option>
+      <option value="md">Markdown (.md)</option>
+      <option value="pdf">PDF (.pdf)</option>
+      <option value="jpg">Image (.jpg)</option>
+      <option value="png">Image (.png)</option>
+      <option value="mp4">Video (.mp4)</option>
+      <option value="mp3">Audio (.mp3)</option>
+      <option value="zip">Archive (.zip)</option>
+      <option value="js">JavaScript (.js)</option>
+      <option value="html">HTML (.html)</option>
+      <option value="css">CSS (.css)</option>
+      <option value="json">JSON (.json)</option>
+      <option value="csv">Spreadsheet (.csv)</option>
+      <option value="py">Python (.py)</option>
+      <option value="exe">Executable (.exe)</option>
+    </select>
+    <div class="modal-btns">
+      <button class="modal-btn cancel" id="modal-cancel">Cancel</button>
+      <button class="modal-btn primary" id="modal-ok">Create</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  FILE SYSTEM DATA
+// ═══════════════════════════════════════════════════════════════
+const NOW = new Date();
+function dateStr(offsetDays = 0) {
+  const d = new Date(NOW - offsetDays * 86400000);
+  return d.toLocaleDateString('en-US', {year:'numeric',month:'short',day:'numeric'});
+}
+
+// In-memory virtual file system
+let vfs = {
+  '/': {
+    type: 'folder', created: dateStr(60), modified: dateStr(2),
+    children: {
+      'Desktop': {
+        type:'folder', created:dateStr(55), modified:dateStr(1),
+        children: {
+          'Screenshot 2024-01.png': {type:'file',ext:'png',size:2048,created:dateStr(5),modified:dateStr(5)},
+          'Notes.txt':              {type:'file',ext:'txt',size:12,  created:dateStr(10),modified:dateStr(2)},
+          'Shortcut.exe':           {type:'file',ext:'exe',size:512, created:dateStr(30),modified:dateStr(30)},
+        }
+      },
+      'Documents': {
+        type:'folder', created:dateStr(55), modified:dateStr(0),
+        children: {
+          'Work': {
+            type:'folder', created:dateStr(40), modified:dateStr(1),
+            children: {
+              'Report Q4.pdf':   {type:'file',ext:'pdf',size:4096,created:dateStr(14),modified:dateStr(7)},
+              'Budget.csv':      {type:'file',ext:'csv',size:256, created:dateStr(20),modified:dateStr(5)},
+              'Presentation.pdf':{type:'file',ext:'pdf',size:8192,created:dateStr(10),modified:dateStr(3)},
+              'Notes.md':        {type:'file',ext:'md', size:48,  created:dateStr(8), modified:dateStr(1)},
+            }
+          },
+          'Personal': {
+            type:'folder', created:dateStr(50), modified:dateStr(15),
+            children: {
+              'Resume.pdf':  {type:'file',ext:'pdf',size:1024,created:dateStr(25),modified:dateStr(20)},
+              'Journal.txt': {type:'file',ext:'txt',size:64,  created:dateStr(45),modified:dateStr(15)},
+            }
+          },
+          'README.md': {type:'file',ext:'md',size:8,created:dateStr(50),modified:dateStr(50)},
+          'Ideas.txt':  {type:'file',ext:'txt',size:6,created:dateStr(30),modified:dateStr(10)},
+        }
+      },
+      'Downloads': {
+        type:'folder', created:dateStr(55), modified:dateStr(0),
+        children: {
+          'setup.exe':         {type:'file',ext:'exe',size:52428,created:dateStr(1),modified:dateStr(1)},
+          'archive.zip':       {type:'file',ext:'zip',size:10240,created:dateStr(3),modified:dateStr(3)},
+          'photo.jpg':         {type:'file',ext:'jpg',size:3072, created:dateStr(2),modified:dateStr(2)},
+          'lecture.mp4':       {type:'file',ext:'mp4',size:204800,created:dateStr(4),modified:dateStr(4)},
+          'data_export.csv':   {type:'file',ext:'csv',size:512,  created:dateStr(0),modified:dateStr(0)},
+        }
+      },
+      'Pictures': {
+        type:'folder', created:dateStr(55), modified:dateStr(6),
+        children: {
+          'Vacation 2023': {
+            type:'folder', created:dateStr(30), modified:dateStr(30),
+            children: {
+              'beach.jpg':    {type:'file',ext:'jpg',size:4096,created:dateStr(30),modified:dateStr(30)},
+              'sunset.jpg':   {type:'file',ext:'jpg',size:3500,created:dateStr(30),modified:dateStr(30)},
+              'mountain.png': {type:'file',ext:'png',size:5000,created:dateStr(29),modified:dateStr(29)},
+            }
+          },
+          'wallpaper.jpg': {type:'file',ext:'jpg',size:8192,created:dateStr(10),modified:dateStr(10)},
+          'avatar.png':    {type:'file',ext:'png',size:512, created:dateStr(6), modified:dateStr(6)},
+        }
+      },
+      'Music': {
+        type:'folder', created:dateStr(55), modified:dateStr(15),
+        children: {
+          'Playlist': {
+            type:'folder', created:dateStr(20), modified:dateStr(15),
+            children: {
+              'track01.mp3': {type:'file',ext:'mp3',size:8192,created:dateStr(20),modified:dateStr(20)},
+              'track02.mp3': {type:'file',ext:'mp3',size:7800,created:dateStr(20),modified:dateStr(20)},
+              'track03.mp3': {type:'file',ext:'mp3',size:8400,created:dateStr(19),modified:dateStr(19)},
+            }
+          },
+          'song.mp3': {type:'file',ext:'mp3',size:6144,created:dateStr(15),modified:dateStr(15)},
+        }
+      },
+      'Videos': {
+        type:'folder', created:dateStr(55), modified:dateStr(20),
+        children: {
+          'movie.mp4':  {type:'file',ext:'mp4',size:1048576,created:dateStr(20),modified:dateStr(20)},
+          'clip.mp4':   {type:'file',ext:'mp4',size:102400, created:dateStr(20),modified:dateStr(18)},
+        }
+      },
+      'Trash': {
+        type:'folder', created:dateStr(55), modified:dateStr(1),
+        children: {
+          'old_notes.txt': {type:'file',ext:'txt',size:4,created:dateStr(20),modified:dateStr(20)},
+        }
+      },
+      'Projects': {
+        type:'folder', created:dateStr(45), modified:dateStr(0),
+        children: {
+          'website': {
+            type:'folder', created:dateStr(30), modified:dateStr(0),
+            children: {
+              'index.html':  {type:'file',ext:'html',size:8,  created:dateStr(30),modified:dateStr(1)},
+              'style.css':   {type:'file',ext:'css', size:4,  created:dateStr(30),modified:dateStr(2)},
+              'app.js':      {type:'file',ext:'js',  size:16, created:dateStr(28),modified:dateStr(0)},
+              'data.json':   {type:'file',ext:'json',size:6,  created:dateStr(25),modified:dateStr(3)},
+            }
+          },
+          'analysis.py': {type:'file',ext:'py',size:12,created:dateStr(10),modified:dateStr(1)},
+          'README.md':   {type:'file',ext:'md', size:2, created:dateStr(45),modified:dateStr(10)},
+        }
+      },
+    }
+  }
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════════
+let currentPath = '/';
+let history = ['/'];
+let historyIdx = 0;
+let selectedName = null;
+let viewMode = 'icon'; // 'icon' | 'list'
+let clipboard = null;  // {type:'copy'|'cut', path, name, node}
+let sortBy = 'name';   // 'name' | 'size' | 'type' | 'modified'
+let sortAsc = true;
+let searchQuery = '';
+let renamingName = null;
+
+// ═══════════════════════════════════════════════════════════════
+//  VFS UTILITIES
+// ═══════════════════════════════════════════════════════════════
+function getNode(path) {
+  if (path === '/') return vfs['/'];
+  const parts = path.replace(/^\//, '').split('/').filter(Boolean);
+  let node = vfs['/'];
+  for (const p of parts) {
+    if (!node.children || !node.children[p]) return null;
+    node = node.children[p];
+  }
+  return node;
+}
+
+function getParentPath(path) {
+  if (path === '/') return '/';
+  const parts = path.split('/').filter(Boolean);
+  parts.pop();
+  return parts.length === 0 ? '/' : '/' + parts.join('/');
+}
+
+function getChildren(path) {
+  const node = getNode(path);
+  if (!node || node.type !== 'folder') return {};
+  return node.children || {};
+}
+
+function pathJoin(base, name) {
+  if (base === '/') return '/' + name;
+  return base.replace(/\/$/, '') + '/' + name;
+}
+
+function formatSize(kb) {
+  if (kb === undefined) return '—';
+  if (kb < 1) return `${Math.round(kb*1024)} B`;
+  if (kb < 1024) return `${kb} KB`;
+  if (kb < 1024*1024) return `${(kb/1024).toFixed(1)} MB`;
+  return `${(kb/(1024*1024)).toFixed(2)} GB`;
+}
+
+function countItems(node) {
+  if (!node || node.type !== 'folder') return 0;
+  return Object.keys(node.children || {}).length;
+}
+
+function uniqueName(children, name, ext) {
+  let base = ext ? name : name;
+  let candidate = ext ? `${base}.${ext}` : base;
+  let i = 1;
+  while (children[candidate] !== undefined) {
+    candidate = ext ? `${base} (${i}).${ext}` : `${base} (${i})`;
+    i++;
+  }
+  return candidate;
+}
+
+function getExt(name) {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(dot+1).toLowerCase() : '';
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  ICON / COLOR MAP
+// ═══════════════════════════════════════════════════════════════
+const EXT_ICON = {
+  folder: {emoji:'📁', bg:'#5a9ee0', color:'white'},
+  txt:  {emoji:'📄', bg:'#e8f4fd', color:'#2c4a6a'},
+  md:   {emoji:'📝', bg:'#e8f4fd', color:'#2c4a6a'},
+  pdf:  {emoji:'📕', bg:'#fff0f0', color:'#c0392b'},
+  jpg:  {emoji:'🖼️', bg:'#fff8e8', color:'#b8860b'},
+  jpeg: {emoji:'🖼️', bg:'#fff8e8', color:'#b8860b'},
+  png:  {emoji:'🖼️', bg:'#fff8e8', color:'#b8860b'},
+  gif:  {emoji:'🎞️', bg:'#fff8e8', color:'#b8860b'},
+  mp4:  {emoji:'🎬', bg:'#f5e8ff', color:'#6a3a8a'},
+  mp3:  {emoji:'🎵', bg:'#e8fff4', color:'#1a6a4a'},
+  wav:  {emoji:'🎵', bg:'#e8fff4', color:'#1a6a4a'},
+  zip:  {emoji:'📦', bg:'#fdf5e8', color:'#8a6a1a'},
+  exe:  {emoji:'⚙️', bg:'#f0f0f0', color:'#3a3a3a'},
+  js:   {emoji:'📜', bg:'#fffde8', color:'#7a6a00'},
+  html: {emoji:'🌐', bg:'#fff0e8', color:'#8a3a00'},
+  css:  {emoji:'🎨', bg:'#e8f0ff', color:'#0a3a8a'},
+  json: {emoji:'{}', bg:'#e8f4fd', color:'#0a5a8a'},
+  csv:  {emoji:'📊', bg:'#e8ffe8', color:'#1a6a1a'},
+  py:   {emoji:'🐍', bg:'#e8f4e8', color:'#1a5a1a'},
+  default: {emoji:'📄', bg:'#e8e8e8', color:'#3a3a3a'},
+};
+
+function getIconInfo(name, type) {
+  if (type === 'folder') return EXT_ICON.folder;
+  const ext = getExt(name);
+  return EXT_ICON[ext] || EXT_ICON.default;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════════════════════════
+function navigate(path, addHistory = true) {
+  const node = getNode(path);
+  if (!node || node.type !== 'folder') { showToast('Not a folder'); return; }
+
+  if (addHistory) {
+    history = history.slice(0, historyIdx + 1);
+    history.push(path);
+    historyIdx = history.length - 1;
+  }
+
+  currentPath = path;
+  selectedName = null;
+  searchQuery = document.getElementById('search-box').value = '';
+  render();
+}
+
+function goBack() {
+  if (historyIdx > 0) { historyIdx--; navigate(history[historyIdx], false); }
+}
+function goForward() {
+  if (historyIdx < history.length - 1) { historyIdx++; navigate(history[historyIdx], false); }
+}
+function goUp() {
+  if (currentPath !== '/') navigate(getParentPath(currentPath));
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════════════════════════
+function render() {
+  renderAddressBar();
+  renderSidebar();
+  renderFiles();
+  renderDetail();
+  updateToolbarState();
+  updateWindowTitle();
+}
+
+function updateWindowTitle() {
+  const parts = currentPath === '/' ? ['Home'] : currentPath.split('/').filter(Boolean);
+  document.getElementById('win-title').textContent = parts[parts.length - 1] || 'Home';
+}
+
+function renderAddressBar() {
+  const bar = document.getElementById('addr-bar');
+  const parts = currentPath === '/' ? [] : currentPath.split('/').filter(Boolean);
+  let html = `<span class="addr-seg" data-path="/">Home</span>`;
+  let built = '';
+  for (const p of parts) {
+    built += '/' + p;
+    const bp = built;
+    html += `<span class="addr-sep">›</span><span class="addr-seg" data-path="${bp}">${p}</span>`;
+  }
+  bar.innerHTML = html;
+  bar.querySelectorAll('.addr-seg').forEach(el => {
+    el.addEventListener('click', () => navigate(el.dataset.path));
+  });
+}
+
+function renderSidebar() {
+  document.querySelectorAll('.sb-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.path === currentPath);
+  });
+}
+
+function getSortedChildren() {
+  const children = getChildren(currentPath);
+  let items = Object.entries(children).map(([name, node]) => ({name, ...node}));
+  
+  // Filter by search
+  if (searchQuery) {
+    items = items.filter(it => it.name.toLowerCase().includes(searchQuery.toLowerCase()));
+  }
+
+  // Folders first, then files
+  const folders = items.filter(i => i.type === 'folder');
+  const files   = items.filter(i => i.type !== 'folder');
+
+  function sortFn(a, b) {
+    let va, vb;
+    if (sortBy === 'name') { va = a.name.toLowerCase(); vb = b.name.toLowerCase(); }
+    else if (sortBy === 'size') { va = a.size||0; vb = b.size||0; }
+    else if (sortBy === 'type') { va = getExt(a.name); vb = getExt(b.name); }
+    else { va = a.modified||''; vb = b.modified||''; }
+    if (va < vb) return sortAsc ? -1 : 1;
+    if (va > vb) return sortAsc ? 1 : -1;
+    return 0;
+  }
+  folders.sort(sortFn); files.sort(sortFn);
+  return [...folders, ...files];
+}
+
+function renderFiles() {
+  const grid = document.getElementById('file-grid');
+  const items = getSortedChildren();
+  const info = document.getElementById('vb-info');
+  const statusLeft = document.getElementById('status-left');
+
+  const totalChildren = Object.keys(getChildren(currentPath)).length;
+  const folders = items.filter(i => i.type === 'folder').length;
+  const files   = items.filter(i => i.type !== 'folder').length;
+  info.textContent = `${totalChildren} item${totalChildren !== 1 ? 's' : ''}`;
+  statusLeft.textContent = searchQuery
+    ? `Search: ${items.length} result${items.length !== 1 ? 's' : ''} for "${searchQuery}"`
+    : `${folders} folder${folders !== 1 ? 's' : ''}, ${files} file${files !== 1 ? 's' : ''}`;
+
+  grid.innerHTML = '';
+
+  if (items.length === 0) {
+    grid.innerHTML = `<div class="no-files"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>${searchQuery ? 'No results found' : 'This folder is empty'}</div>`;
+    return;
+  }
+
+  if (viewMode === 'list') {
+    renderListView(grid, items);
+  } else {
+    renderIconView(grid, items);
+  }
+}
+
+function renderIconView(grid, items) {
+  grid.style.flexDirection = 'row';
+  grid.style.flexWrap = 'wrap';
+  grid.style.alignContent = 'flex-start';
+  grid.style.padding = '14px';
+  grid.classList.remove('file-list');
+
+  items.forEach(item => {
+    const info = getIconInfo(item.name, item.type);
+    const isSelected = selectedName === item.name;
+    const ext = item.type === 'folder' ? '' : getExt(item.name).toUpperCase();
+
+    const div = document.createElement('div');
+    div.className = 'file-item' + (isSelected ? ' selected' : '');
+    div.dataset.name = item.name;
+    div.innerHTML = `
+      <div class="file-icon" style="background:${info.bg}">
+        <span style="font-size:28px">${info.emoji}</span>
+        ${ext ? `<span class="file-type-badge">${ext}</span>` : ''}
+      </div>
+      <span class="file-name">${item.name}</span>
+    `;
+
+    // Click to select
+    div.addEventListener('click', (e) => { e.stopPropagation(); selectItem(item.name); });
+    // Double-click to open
+    div.addEventListener('dblclick', (e) => { e.stopPropagation(); openItem(item.name); });
+    // Right-click
+    div.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); selectItem(item.name); showContextMenu(e, item.name); });
+
+    grid.appendChild(div);
+  });
+}
+
+function renderListView(grid, items) {
+  grid.style.flexDirection = 'column';
+  grid.style.flexWrap = 'nowrap';
+  grid.style.alignContent = 'stretch';
+  grid.style.padding = '0';
+
+  // Header
+  const hdr = document.createElement('div');
+  hdr.className = 'list-header';
+  hdr.innerHTML = `
+    <span data-sort="name">Name ${sortBy==='name'?(sortAsc?'▲':'▼'):''}</span>
+    <span data-sort="modified">Modified ${sortBy==='modified'?(sortAsc?'▲':'▼'):''}</span>
+    <span data-sort="size">Size ${sortBy==='size'?(sortAsc?'▲':'▼'):''}</span>
+    <span data-sort="type">Type ${sortBy==='type'?(sortAsc?'▲':'▼'):''}</span>
+  `;
+  hdr.querySelectorAll('span[data-sort]').forEach(s => {
+    s.addEventListener('click', () => {
+      if (sortBy === s.dataset.sort) sortAsc = !sortAsc;
+      else { sortBy = s.dataset.sort; sortAsc = true; }
+      renderFiles();
+    });
+  });
+  grid.appendChild(hdr);
+
+  items.forEach(item => {
+    const info = getIconInfo(item.name, item.type);
+    const isSelected = selectedName === item.name;
+    const ext = item.type === 'folder' ? 'Folder' : (getExt(item.name).toUpperCase() || 'File');
+    const sizeStr = item.type === 'folder'
+      ? `${countItems(getNode(pathJoin(currentPath, item.name)))} items`
+      : formatSize(item.size);
+
+    const row = document.createElement('div');
+    row.className = 'list-row' + (isSelected ? ' selected' : '');
+    row.dataset.name = item.name;
+    row.innerHTML = `
+      <div class="name-cell">
+        <span style="font-size:18px">${info.emoji}</span>
+        <span>${item.name}</span>
+      </div>
+      <span>${item.modified || '—'}</span>
+      <span>${sizeStr}</span>
+      <span><span class="file-type-badge" style="position:static">${ext}</span></span>
+    `;
+    row.addEventListener('click', (e) => { e.stopPropagation(); selectItem(item.name); });
+    row.addEventListener('dblclick', (e) => { e.stopPropagation(); openItem(item.name); });
+    row.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); selectItem(item.name); showContextMenu(e, item.name); });
+    grid.appendChild(row);
+  });
+}
+
+function renderDetail() {
+  const body = document.getElementById('detail-body');
+  const actions = document.getElementById('detail-actions');
+
+  if (!selectedName) {
+    body.innerHTML = `<div class="dp-empty"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><span>Select a file or folder to view its details</span></div>`;
+    actions.style.display = 'none';
+    return;
+  }
+
+  const node = getNode(pathJoin(currentPath, selectedName));
+  if (!node) { selectedName = null; renderDetail(); return; }
+
+  const info = getIconInfo(selectedName, node.type);
+  const fullPath = pathJoin(currentPath, selectedName);
+  const ext = node.type === 'folder' ? 'Folder' : (getExt(selectedName).toUpperCase() || 'File');
+  const sizeStr = node.type === 'folder'
+    ? `${countItems(node)} items`
+    : formatSize(node.size);
+
+  body.innerHTML = `
+    <div class="dp-icon" style="background:${info.bg}">${info.emoji}</div>
+    <div class="dp-name">${selectedName}</div>
+    <div class="dp-row"><span class="dp-label">Kind</span><span class="dp-val">${ext}</span></div>
+    <div class="dp-row"><span class="dp-label">Size</span><span class="dp-val">${sizeStr}</span></div>
+    <div class="dp-row"><span class="dp-label">Created</span><span class="dp-val">${node.created||'—'}</span></div>
+    <div class="dp-row"><span class="dp-label">Modified</span><span class="dp-val">${node.modified||'—'}</span></div>
+    <div class="dp-row"><span class="dp-label">Permissions</span><span class="dp-val">Read/Write</span></div>
+    <div class="dp-path-box">📂 ${fullPath}</div>
+  `;
+
+  actions.style.display = 'flex';
+}
+
+function updateToolbarState() {
+  document.getElementById('btn-back').disabled = historyIdx <= 0;
+  document.getElementById('btn-forward').disabled = historyIdx >= history.length - 1;
+  document.getElementById('btn-up').disabled = currentPath === '/';
+  document.getElementById('btn-copy').disabled = !selectedName;
+  document.getElementById('btn-delete').disabled = !selectedName;
+  document.getElementById('btn-paste').disabled = !clipboard;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  ITEM ACTIONS
+// ═══════════════════════════════════════════════════════════════
+function selectItem(name) {
+  selectedName = name;
+  renderFiles();
+  renderDetail();
+  updateToolbarState();
+}
+
+function openItem(name) {
+  const node = getNode(pathJoin(currentPath, name));
+  if (!node) return;
+  if (node.type === 'folder') {
+    navigate(pathJoin(currentPath, name));
+  } else {
+    showToast(`Opening: ${name}`);
+  }
+}
+
+function deleteItem(name) {
+  const node = getChildren(currentPath);
+  if (!node[name]) return;
+  // Move to trash (unless already in trash)
+  if (!currentPath.startsWith('/Trash') && name !== 'Trash') {
+    const trash = getNode('/Trash');
+    if (trash && trash.children) {
+      const uname = uniqueName(trash.children, name.replace(/\.[^/.]+$/, ''), getExt(name) || null);
+      trash.children[uname] = node[name];
+      trash.modified = dateStr(0);
+    }
+  }
+  delete node[name];
+  getNode(currentPath).modified = dateStr(0);
+  if (selectedName === name) selectedName = null;
+  showToast(`"${name}" moved to Trash`);
+  render();
+}
+
+function renameItem(oldName, newName) {
+  newName = newName.trim();
+  if (!newName || newName === oldName) return;
+  const children = getChildren(currentPath);
+  if (children[newName]) { showToast('A file with that name already exists'); return; }
+  children[newName] = children[oldName];
+  children[newName].modified = dateStr(0);
+  delete children[oldName];
+  getNode(currentPath).modified = dateStr(0);
+  if (selectedName === oldName) selectedName = newName;
+  showToast(`Renamed to "${newName}"`);
+  render();
+}
+
+function startInlineRename(name) {
+  const item = document.querySelector(`[data-name="${CSS.escape(name)}"]`);
+  if (!item) return;
+  const nameEl = item.querySelector('.file-name') || item.querySelector('.name-cell span:last-child');
+  if (!nameEl) return;
+  renamingName = name;
+  const input = document.createElement('input');
+  input.className = 'rename-input';
+  input.value = name;
+  nameEl.replaceWith(input);
+  input.focus(); input.select();
+
+  function commit() {
+    const nv = input.value.trim();
+    renamingName = null;
+    if (nv && nv !== name) renameItem(name, nv);
+    else render();
+  }
+  input.addEventListener('blur', commit);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); commit(); }
+    if (e.key === 'Escape') { renamingName = null; render(); }
+    e.stopPropagation();
+  });
+}
+
+function copyItem(name, isCut = false) {
+  const node = getChildren(currentPath)[name];
+  if (!node) return;
+  clipboard = { type: isCut ? 'cut' : 'copy', sourcePath: currentPath, name, node: JSON.parse(JSON.stringify(node)) };
+  document.getElementById('btn-paste').disabled = false;
+  showToast(isCut ? `Cut: "${name}"` : `Copied: "${name}"`);
+}
+
+function pasteItem() {
+  if (!clipboard) return;
+  const children = getChildren(currentPath);
+  const ext = clipboard.node.type === 'folder' ? null : getExt(clipboard.name);
+  const base = clipboard.name.replace(/\.[^/.]+$/, '');
+  const newName = uniqueName(children, base, ext || undefined);
+  children[newName] = JSON.parse(JSON.stringify(clipboard.node));
+  children[newName].modified = dateStr(0);
+  getNode(currentPath).modified = dateStr(0);
+
+  if (clipboard.type === 'cut') {
+    const src = getNode(clipboard.sourcePath);
+    if (src && src.children) { delete src.children[clipboard.name]; src.modified = dateStr(0); }
+    clipboard = null;
+    document.getElementById('btn-paste').disabled = true;
+  }
+  showToast(`Pasted: "${newName}"`);
+  selectedName = newName;
+  render();
+}
+
+function createFolder(name) {
+  const children = getChildren(currentPath);
+  const uname = uniqueName(children, name, undefined);
+  children[uname] = { type:'folder', created:dateStr(0), modified:dateStr(0), children:{} };
+  getNode(currentPath).modified = dateStr(0);
+  selectedName = uname;
+  showToast(`Created folder "${uname}"`);
+  render();
+  // Start rename if name was "New Folder"
+}
+
+function createFile(name, ext) {
+  const children = getChildren(currentPath);
+  const uname = uniqueName(children, name, ext);
+  children[uname] = { type:'file', ext, size:0, created:dateStr(0), modified:dateStr(0) };
+  getNode(currentPath).modified = dateStr(0);
+  selectedName = uname;
+  showToast(`Created "${uname}"`);
+  render();
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  CONTEXT MENU
+// ═══════════════════════════════════════════════════════════════
+const ctxMenu = document.getElementById('ctx-menu');
+
+function showContextMenu(e, name) {
+  ctxMenu.innerHTML = '';
+  const node = name ? getChildren(currentPath)[name] : null;
+  const isFolder = node && node.type === 'folder';
+
+  const items = [];
+
+  if (name) {
+    items.push({ label: isFolder ? '📂 Open Folder' : '📄 Open', action: () => openItem(name) });
+    items.push({ sep: true });
+    items.push({ label: '✂️ Cut',    action: () => copyItem(name, true), shortcut:'⌘X' });
+    items.push({ label: '📋 Copy',   action: () => copyItem(name, false), shortcut:'⌘C' });
+    if (clipboard) items.push({ label: '📌 Paste',  action: () => pasteItem(), shortcut:'⌘V' });
+    items.push({ sep: true });
+    items.push({ label: '✏️ Rename', action: () => startInlineRename(name), shortcut:'↵' });
+    items.push({ label: '🗑️ Delete', action: () => deleteItem(name), danger: true, shortcut:'⌫' });
+    items.push({ sep: true });
+    items.push({ label: 'ℹ️ Get Info', action: () => { selectItem(name); } });
+    if (isFolder) {
+      items.push({ label: '🔍 Open in New Window', action: () => showToast('Feature: Open in New Window') });
+    }
+    items.push({ sep: true });
+  }
+
+  items.push({ label: '📁 New Folder',       action: () => showNewFolderModal() });
+  items.push({ label: '📄 New File',          action: () => showNewFileModal() });
+  if (clipboard) {
+    items.push({ sep: true });
+    items.push({ label: '📌 Paste Here',       action: () => pasteItem(), shortcut:'⌘V' });
+  }
+  items.push({ sep: true });
+  items.push({ label: '🔄 Refresh',           action: () => render() });
+  items.push({ label: '📊 Sort by Name',      action: () => { sortBy='name'; sortAsc=true; renderFiles(); } });
+  items.push({ label: '📅 Sort by Date',      action: () => { sortBy='modified'; sortAsc=false; renderFiles(); } });
+  items.push({ label: '📏 Sort by Size',      action: () => { sortBy='size'; sortAsc=false; renderFiles(); } });
+
+  items.forEach(it => {
+    if (it.sep) {
+      ctxMenu.insertAdjacentHTML('beforeend', '<div class="ctx-sep"></div>');
+    } else {
+      const div = document.createElement('div');
+      div.className = 'ctx-item' + (it.danger ? ' danger' : '');
+      div.innerHTML = `<span>${it.label}</span>${it.shortcut ? `<span class="shortcut">${it.shortcut}</span>` : ''}`;
+      div.addEventListener('click', () => { hideCtxMenu(); it.action(); });
+      ctxMenu.appendChild(div);
+    }
+  });
+
+  // Position
+  const x = Math.min(e.clientX, window.innerWidth - 200);
+  const y = Math.min(e.clientY, window.innerHeight - ctxMenu.offsetHeight - 20);
+  ctxMenu.style.left = x + 'px';
+  ctxMenu.style.top  = y + 'px';
+  ctxMenu.classList.add('visible');
+
+  setTimeout(() => {
+    const rect = ctxMenu.getBoundingClientRect();
+    if (rect.bottom > window.innerHeight - 8) {
+      ctxMenu.style.top = (e.clientY - rect.height) + 'px';
+    }
+  }, 0);
+}
+
+function hideCtxMenu() { ctxMenu.classList.remove('visible'); }
+
+// ═══════════════════════════════════════════════════════════════
+//  MODALS
+// ═══════════════════════════════════════════════════════════════
+let modalCallback = null;
+
+function showModal({ title, label1, label2, showType, defaultVal, okLabel, cb }) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-label1').textContent = label1 || 'Name';
+  document.getElementById('modal-input').value = defaultVal || '';
+  document.getElementById('modal-label2').style.display = showType ? 'block' : 'none';
+  document.getElementById('modal-type').style.display = showType ? 'block' : 'none';
+  document.getElementById('modal-ok').textContent = okLabel || 'Create';
+  document.getElementById('modal-overlay').classList.add('visible');
+  document.getElementById('modal-input').focus();
+  document.getElementById('modal-input').select();
+  modalCallback = cb;
+}
+
+function hideModal() {
+  document.getElementById('modal-overlay').classList.remove('visible');
+  modalCallback = null;
+}
+
+function showNewFolderModal() {
+  showModal({ title:'New Folder', label1:'Folder name', defaultVal:'New Folder', cb: (name) => createFolder(name) });
+}
+
+function showNewFileModal() {
+  showModal({ title:'New File', label1:'File name (without extension)', showType:true, defaultVal:'Untitled', cb: (name, type) => createFile(name, type) });
+}
+
+function showRenameModal(name) {
+  showModal({ title:`Rename "${name}"`, label1:'New name', defaultVal:name, okLabel:'Rename', cb: (newName) => renameItem(name, newName) });
+}
+
+document.getElementById('modal-cancel').addEventListener('click', hideModal);
+document.getElementById('modal-ok').addEventListener('click', () => {
+  const name = document.getElementById('modal-input').value.trim();
+  const type = document.getElementById('modal-type').value;
+  if (!name) { document.getElementById('modal-input').focus(); return; }
+  if (modalCallback) modalCallback(name, type);
+  hideModal();
+});
+document.getElementById('modal-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('modal-ok').click();
+  if (e.key === 'Escape') hideModal();
+});
+document.getElementById('modal-overlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-overlay')) hideModal();
+});
+
+// ═══════════════════════════════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════════════════════════════
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  EVENT BINDINGS
+// ═══════════════════════════════════════════════════════════════
+document.getElementById('btn-back').addEventListener('click', goBack);
+document.getElementById('btn-forward').addEventListener('click', goForward);
+document.getElementById('btn-up').addEventListener('click', goUp);
+document.getElementById('btn-new-folder').addEventListener('click', showNewFolderModal);
+document.getElementById('btn-new-file').addEventListener('click', showNewFileModal);
+document.getElementById('btn-copy').addEventListener('click', () => { if(selectedName) copyItem(selectedName); });
+document.getElementById('btn-paste').addEventListener('click', pasteItem);
+document.getElementById('btn-delete').addEventListener('click', () => { if(selectedName) deleteItem(selectedName); });
+document.getElementById('btn-refresh').addEventListener('click', () => { render(); showToast('Refreshed'); });
+document.getElementById('btn-sort').addEventListener('click', (e) => {
+  sortAsc = !sortAsc; renderFiles();
+  showToast(`Sorted ${sortAsc ? 'A→Z' : 'Z→A'}`);
+});
+
+// Sidebar clicks
+document.querySelectorAll('.sb-item[data-path]').forEach(el => {
+  el.addEventListener('click', () => navigate(el.dataset.path));
+});
+
+// View toggle
+document.getElementById('vb-icon').addEventListener('click', () => {
+  viewMode = 'icon';
+  document.getElementById('vb-icon').classList.add('active');
+  document.getElementById('vb-list').classList.remove('active');
+  renderFiles();
+});
+document.getElementById('vb-list').addEventListener('click', () => {
+  viewMode = 'list';
+  document.getElementById('vb-list').classList.add('active');
+  document.getElementById('vb-icon').classList.remove('active');
+  renderFiles();
+});
+
+// Deselect on click on empty area
+document.getElementById('file-grid').addEventListener('click', (e) => {
+  if (e.target === document.getElementById('file-grid') || e.target.classList.contains('no-files')) {
+    selectedName = null; renderDetail(); updateToolbarState(); renderFiles();
+  }
+});
+
+// Right-click on empty area
+document.getElementById('file-grid').addEventListener('contextmenu', (e) => {
+  if (e.target === document.getElementById('file-grid') || !e.target.closest('.file-item, .list-row')) {
+    e.preventDefault(); showContextMenu(e, null);
+  }
+});
+
+// Hide context menu
+document.addEventListener('click', () => hideCtxMenu());
+document.addEventListener('keydown', e => { if(e.key === 'Escape') hideCtxMenu(); });
+
+// Search
+document.getElementById('search-box').addEventListener('input', (e) => {
+  searchQuery = e.target.value;
+  renderFiles();
+});
+
+// Detail panel actions
+document.getElementById('dp-open').addEventListener('click', () => { if(selectedName) openItem(selectedName); });
+document.getElementById('dp-rename').addEventListener('click', () => { if(selectedName) startInlineRename(selectedName); });
+document.getElementById('dp-delete').addEventListener('click', () => { if(selectedName) deleteItem(selectedName); });
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  const ctrl = e.ctrlKey || e.metaKey;
+
+  if (ctrl && e.key === 'c') { if(selectedName) { e.preventDefault(); copyItem(selectedName); } }
+  if (ctrl && e.key === 'x') { if(selectedName) { e.preventDefault(); copyItem(selectedName, true); } }
+  if (ctrl && e.key === 'v') { if(clipboard) { e.preventDefault(); pasteItem(); } }
+  if (e.key === 'Delete' || e.key === 'Backspace') { if(selectedName && !e.target.closest('.rename-input')) { e.preventDefault(); deleteItem(selectedName); } }
+  if (e.key === 'Enter' && selectedName) { openItem(selectedName); }
+  if (e.key === 'F2' && selectedName) { startInlineRename(selectedName); }
+  if (ctrl && e.key === 'ArrowLeft')  { e.preventDefault(); goBack(); }
+  if (ctrl && e.key === 'ArrowRight') { e.preventDefault(); goForward(); }
+  if (ctrl && e.key === 'ArrowUp')    { e.preventDefault(); goUp(); }
+  if (ctrl && e.key === 'r') { e.preventDefault(); render(); showToast('Refreshed'); }
+
+  // Arrow key navigation in icon view
+  if (!selectedName && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) {
+    const items = getSortedChildren();
+    if (items.length) { selectItem(items[0].name); }
+    return;
+  }
+  if (selectedName && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) {
+    e.preventDefault();
+    const items = getSortedChildren();
+    const idx = items.findIndex(i => i.name === selectedName);
+    let next = idx;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = Math.min(idx+1, items.length-1);
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   next = Math.max(idx-1, 0);
+    if (next !== idx) selectItem(items[next].name);
+  }
+});
+
+// Window title-bar dots (just visual)
+document.querySelector('.dot.red').addEventListener('click', () => showToast('Close'));
+document.querySelector('.dot.yellow').addEventListener('click', () => showToast('Minimize'));
+document.querySelector('.dot.green').addEventListener('click', () => showToast('Maximize'));
+
+// ═══════════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════════
+render();
+</script>
+</body>
+</html>
